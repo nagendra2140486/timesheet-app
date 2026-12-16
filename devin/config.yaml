@@ -126,6 +126,8 @@ functional:
   # returns 429s that look like regressions, so deploy it with RATE_LIMIT_MAX raised.
   target_env:
     RATE_LIMIT_MAX: "100000"
+    RATE_LIMIT_WINDOW_MS: "900000"
+
   total_tests: 35  # 4 spec files, ~20s for the full run at 4 workers
   # Real HTTP against whatever these URLs point at, so a run does verify the deployed build. Every
   # test works in its own tenant (a unique x-user-email), which is what makes it safe against a

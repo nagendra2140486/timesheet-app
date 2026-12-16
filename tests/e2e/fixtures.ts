@@ -34,12 +34,27 @@ export const uniqueEmail = (label: string): string =>
   `pw-${label}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}@example.com`;
 
 /**
- * Puts the browser in the signed-in state the app itself produces: the API client reads
- * `userEmail` from localStorage on every request, so seeding it before the first paint skips
- * the login form for tests that are not about logging in.
+ * Fixed login credentials, reused on every run instead of being generated per test. Use these when
+ * a test must sign in as a known account rather than a throwaway one.
  */
-export const signIn = async (page: Page, email: string): Promise<void> => {
-  await page.addInitScript((value) => window.localStorage.setItem('userEmail', value), email);
+export const TEST_EMAIL = 'reviewer@cognizant.com';
+export const TEST_PASSWORD = 'user@12345';
+
+/**
+ * Signs in through the real login form. The app is password-based, so a session can only be
+ * produced by logging in — there is no localStorage key to seed. Defaults to the fixed reviewer
+ * account so tests that are not about logging in can reach a protected page in one call.
+ */
+export const signIn = async (
+  page: Page,
+  email: string = TEST_EMAIL,
+  password: string = TEST_PASSWORD,
+): Promise<void> => {
+  await page.goto('/login');
+  await page.getByLabel('Email Address').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.waitForURL(/\/dashboard$/);
 };
 
 /** `/api/clients/12` -> `GET /api/clients/{id}`: query strings and ids are noise here. */

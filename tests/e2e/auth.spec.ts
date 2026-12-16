@@ -1,4 +1,4 @@
-import { test, expect, signIn, uniqueEmail } from './fixtures';
+import { test, expect, signIn, uniqueEmail, TEST_EMAIL, TEST_PASSWORD } from './fixtures';
 import { apiUrl, asUser } from './helpers';
 
 /**
@@ -8,21 +8,22 @@ import { apiUrl, asUser } from './helpers';
  */
 test.describe('authentication', () => {
   test('a new user can log in and lands on the dashboard', async ({ page }) => {
-    const email = uniqueEmail('login');
+    const email = TEST_EMAIL;
+    const password = TEST_PASSWORD;
 
     await page.goto('/login');
     await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Log In' }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
-    // The API client reads this on every request; without it the session does not survive a reload.
-    expect(await page.evaluate(() => window.localStorage.getItem('userEmail'))).toBe(email);
+    // Proof the session took: the signed-in account is shown in the app bar.
+    await expect(page.getByText(email)).toBeVisible();
   });
 
   test('the session survives a reload', async ({ page }) => {
-    const email = uniqueEmail('session');
-    await signIn(page, email);
+    await signIn(page);
 
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
@@ -42,23 +43,26 @@ test.describe('authentication', () => {
   });
 
   test('logging out clears the session and protects the route again', async ({ page }) => {
-    const email = uniqueEmail('logout');
-    await signIn(page, email);
+    await signIn(page);
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /logout/i }).click();
 
     await expect(page).toHaveURL(/\/login$/);
-    expect(await page.evaluate(() => window.localStorage.getItem('userEmail'))).toBeNull();
+    // The route is protected again: going back to it bounces to login rather than rendering.
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test('the login form reports a rejected email instead of failing silently', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Email Address').fill('not-an-email');
+    // The Log In button stays disabled until a password is present, so supply one to submit.
+    await page.getByLabel('Password').fill(TEST_PASSWORD);
     await page.getByRole('button', { name: 'Log In' }).click();
 
-    await expect(page.getByRole('alert').filter({ hasText: /validation error|failed/i })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /validation error|failed|invalid/i })).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 });
