@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
  * and fall back to the local stack, so `npx playwright test` works with no environment set up.
  * A deployment that serves the API and the UI from one origin passes the same value for both.
  */
-export const API_URL = process.env.TIMESHEET_API_URL || 'http://localhost:3001';
+export const API_URL =
+  process.env.TIMESHEET_API_URL ||
+  'https://timesheet-qea-frontend-hxc4gxhra8b3csdb.a03.azurefd.net';
 
 /** Recording the impact coverage map needs every test in one pass, not sharded across workers. */
 const recordingCoverage = process.env.TIMESHEET_COVERAGE === '1';
@@ -29,7 +31,9 @@ export default defineConfig({
     // This UAT deployment serves the API and the UI from one origin
     // (TIMESHEET_API_URL already points at it), so baseURL falls back to
     // API_URL before ever reaching the local dev default.
-    baseURL: process.env.TIMESHEET_BASE_URL || API_URL,
+    export const API_URL =
+  process.env.TIMESHEET_API_URL ||
+  'https://timesheet-qea-frontend-hxc4gxhra8b3csdb.a03.azurefd.net';
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
