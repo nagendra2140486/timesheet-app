@@ -75,8 +75,8 @@ try {
     shell: true,
     env: {
   ...process.env,
-  TIMESHEET_API_URL: payload.backend_url,
-  TIMESHEET_FRONTEND_URL: payload.frontend_url
+  TIMESHEET_API_URL: 'https://timesheet-qea-frontend-hxc4gxhra8b3csdb.a03.azurefd.net/login',
+  TIMESHEET_FRONTEND_URL: 'https://timesheet-qea-frontend-hxc4gxhra8b3csdb.a03.azurefd.net/login'
 }
   });
 
