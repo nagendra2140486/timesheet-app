@@ -73,7 +73,11 @@ try {
   execSync(command, {
     stdio: 'inherit',
     shell: true,
-    env: process.env
+    env: {
+  ...process.env,
+  TIMESHEET_API_URL: payload.backend_url,
+  TIMESHEET_FRONTEND_URL: payload.frontend_url
+}
   });
 
 } catch (err) {
