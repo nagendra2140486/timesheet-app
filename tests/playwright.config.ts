@@ -31,9 +31,10 @@ export default defineConfig({
     // This UAT deployment serves the API and the UI from one origin
     // (TIMESHEET_API_URL already points at it), so baseURL falls back to
     // API_URL before ever reaching the local dev default.
-    export const API_URL =
-  process.env.TIMESHEET_API_URL ||
-  'https://timesheet-qea-frontend-hxc4gxhra8b3csdb.a03.azurefd.net';
+    baseURL:
+  process.env.TIMESHEET_BASE_URL ||
+  process.env.TIMESHEET_FRONTEND_URL ||
+  'https://timesheet-qea-frontend-hxc4gxhra8b3csdb.a03.azurefd.net',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
