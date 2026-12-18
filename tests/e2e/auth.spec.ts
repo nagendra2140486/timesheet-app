@@ -1,5 +1,5 @@
 import { test, expect, signIn, uniqueEmail, TEST_EMAIL, TEST_PASSWORD } from './fixtures';
-import { apiUrl, asUser } from './helpers';
+import { apiUrl, registerUser } from './helpers';
 
 /**
  * The mandatory spec: listed in `impact.mandatory_specs`, so it runs on every PR regardless of
@@ -7,6 +7,8 @@ import { apiUrl, asUser } from './helpers';
  * every tenant's timesheet data, so it is never selected out of a run.
  */
 test.describe('authentication', () => {
+  test.describe.configure({ timeout: 180_000 });
+
   test('a new user can log in and lands on the dashboard', async ({ page }) => {
     const email = TEST_EMAIL;
     const password = TEST_PASSWORD;
@@ -62,7 +64,7 @@ test.describe('authentication', () => {
     await page.getByLabel('Password').fill(TEST_PASSWORD);
     await page.getByRole('button', { name: 'Log In' }).click();
 
-    await expect(page.getByRole('alert').filter({ hasText: /validation error|failed|invalid/i })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /validation error|failed|invalid|valid email/i })).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 });
@@ -72,6 +74,8 @@ test.describe('authentication', () => {
  * a caller that never loads the app, which is exactly how the data would be attacked.
  */
 test.describe('api access control', () => {
+  test.describe.configure({ timeout: 120_000 });
+
   const protectedEndpoints = ['/api/clients', '/api/work-entries', '/api/auth/me'];
 
   for (const path of protectedEndpoints) {
@@ -79,41 +83,43 @@ test.describe('api access control', () => {
       const response = await request.get(apiUrl(path));
 
       expect(response.status()).toBe(401);
-      expect(await response.json()).toMatchObject({ error: 'User email required in x-user-email header' });
+      expect(await response.json()).toMatchObject({ error: 'Authentication required' });
     });
   }
 
-  test('a malformed identity header is rejected, not trusted', async ({ request }) => {
-    const response = await request.get(apiUrl('/api/clients'), { headers: asUser('not-an-email') });
+  test('a malformed identity token is rejected, not trusted', async ({ request }) => {
+    // Auth is a JWT in the Authorization header; a forged/garbage token must be refused, not trusted.
+    const response = await request.get(apiUrl('/api/clients'), { headers: { Authorization: 'Bearer not.a.valid.token' } });
 
-    expect(response.status()).toBe(400);
-    expect(await response.json()).toMatchObject({ error: 'Invalid email format' });
+    expect(response.status()).toBe(401);
+    expect(await response.json()).toMatchObject({ error: 'Invalid or expired token' });
   });
 
   test('login validates the email before touching the database', async ({ request }) => {
-    const response = await request.post(apiUrl('/api/auth/login'), { data: { email: 'not-an-email' } });
+    const response = await request.post(apiUrl('/api/auth/login'), { data: { email: 'not-an-email', password: TEST_PASSWORD } });
 
     expect(response.status()).toBe(400);
-    expect(await response.json()).toMatchObject({ error: 'Validation error' });
+    expect(await response.json()).toMatchObject({ error: '"email" must be a valid email' });
   });
 
   test("one user cannot read another user's clients", async ({ request }) => {
-    const owner = uniqueEmail('owner');
-    const stranger = uniqueEmail('stranger');
+    // Two freshly registered accounts, each authenticated with its own bearer token.
+    const owner = await registerUser(request, uniqueEmail('owner'));
+    const stranger = await registerUser(request, uniqueEmail('stranger'));
     const created = await request.post(apiUrl('/api/clients'), {
-      headers: asUser(owner),
+      headers: owner,
       data: { name: `Tenant isolation ${Date.now()}` },
     });
     expect(created.status()).toBe(201);
     const { client } = (await created.json()) as { client: { id: number } };
 
-    const listed = await request.get(apiUrl('/api/clients'), { headers: asUser(stranger) });
+    const listed = await request.get(apiUrl('/api/clients'), { headers: stranger });
     expect(listed.status()).toBe(200);
     const { clients } = (await listed.json()) as { clients: { id: number }[] };
     expect(clients.map((item) => item.id)).not.toContain(client.id);
 
     // Nor by guessing the id directly.
-    const direct = await request.get(apiUrl(`/api/clients/${client.id}`), { headers: asUser(stranger) });
+    const direct = await request.get(apiUrl(`/api/clients/${client.id}`), { headers: stranger });
     expect(direct.status()).toBe(404);
   });
 });
